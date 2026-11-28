@@ -1,5 +1,6 @@
 {
   "id": "llm-ratelimit-guard",
+  "name": "LLM Rate Limit Guard",
   "configSchema": {
     "type": "object",
     "additionalProperties": false,
