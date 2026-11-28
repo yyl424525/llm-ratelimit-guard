@@ -1,0 +1,65 @@
+{
+  "name": "openclaw-plugin-llm-ratelimit-guard",
+  "version": "1.0.0",
+  "description": "LLM rate-limit (429) retry guard for OpenClaw: intercepts rate-limited stream errors on configured providers, retries with exponential backoff, and emits frontend-visible progress events so tasks survive throttling.",
+  "type": "module",
+  "main": "dist/index.js",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yyl424525/llm-ratelimit-guard.git"
+  },
+  "homepage": "https://github.com/yyl424525/llm-ratelimit-guard#readme",
+  "bugs": {
+    "url": "https://github.com/yyl424525/llm-ratelimit-guard/issues"
+  },
+  "keywords": [
+    "openclaw",
+    "openclaw-plugin",
+    "rate-limit",
+    "429",
+    "retry",
+    "backoff",
+    "llm"
+  ],
+  "files": [
+    "index.ts",
+    "src/",
+    "dist/",
+    "openclaw.plugin.json",
+    "scripts/",
+    "tests/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.ts"
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "runtimeExtensions": [
+      "./dist/index.js"
+    ],
+    "compat": {
+      "pluginApi": ">=2026.8.2"
+    },
+    "build": {
+      "openclawVersion": "2026.8.2"
+    }
+  },
+  "devDependencies": {
+    "esbuild": "0.27.7",
+    "openclaw": "2026.8.2"
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.8.2"
+  },
+  "peerDependenciesMeta": {
+    "openclaw": {
+      "optional": true
+    }
+  }
+}

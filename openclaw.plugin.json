@@ -1,0 +1,161 @@
+{
+  "id": "llm-ratelimit-guard",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "providers": {
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 },
+        "uniqueItems": true,
+        "default": [],
+        "description": "Provider ids to guard (keys under models.providers in openclaw.json, e.g. [\"maas\"]). When set, only streaming requests to these providers are intercepted for rate-limit retry; leave empty or omit to apply to every configured provider. Restart the gateway after changing this value."
+      },
+      "maxRetries": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 60,
+        "default": 15,
+        "description": "Maximum number of retries for a single call after it hits a rate limit."
+      },
+      "backoffMode": {
+        "type": "string",
+        "enum": ["exponential", "fixed"],
+        "default": "exponential",
+        "description": "Retry interval mode: exponential (increasing wait, general-purpose default) / fixed (constant interval, suited to fixed rate-limit windows such as RPM quotas that reset every minute)."
+      },
+      "initialDelayMs": {
+        "type": "integer",
+        "minimum": 1,
+        "default": 1000,
+        "description": "Initial backoff wait in milliseconds (exponential mode). Fully configurable: e.g. 60000 starts retrying after one minute. The per-wait cap (maxDelayMs) is raised to at least this value, so exponential growth is not clamped by the default cap."
+      },
+      "backoffFactor": {
+        "type": "number",
+        "minimum": 1,
+        "default": 2,
+        "description": "Exponential backoff factor (each retry wait is multiplied by this value; exponential mode)."
+      },
+      "fixedDelayMs": {
+        "type": "integer",
+        "minimum": 1,
+        "default": 10000,
+        "description": "Fixed retry interval in milliseconds (fixed mode). maxDelayMs is raised to at least this value."
+      },
+      "maxDelayMs": {
+        "type": "integer",
+        "minimum": 1000,
+        "default": 120000,
+        "description": "Upper bound for a single wait in milliseconds."
+      },
+      "jitter": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0.2,
+        "description": "Backoff jitter ratio (0-1) to avoid a thundering herd when many clients retry at once."
+      },
+      "totalWaitCapMs": {
+        "type": "integer",
+        "minimum": 1000,
+        "default": 1800000,
+        "description": "Cumulative wait budget in milliseconds for a single call (default 30 minutes). Once exceeded, retries stop and the error is returned to the core failover flow."
+      },
+      "respectRetryAfterHint": {
+        "type": "boolean",
+        "default": true,
+        "description": "Prefer the Retry-After hint from the response when present (still bounded by maxDelayMs)."
+      },
+      "extraPatterns": {
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 },
+        "default": [
+          "Too Many Requests",
+          "API rate limit reached",
+          "429 Resource exhausted",
+          "RateLimitError",
+          "rate_limit_error"
+        ],
+        "description": "Regex list of rate-limit error signatures (case-insensitive; any match is treated as a rate limit). Defaults cover common gateway messages: [\"Too Many Requests\", \"API rate limit reached\", \"429 Resource exhausted\", \"RateLimitError\", \"rate_limit_error\"]. Entries added here are merged after the defaults (defaults are not overridden), e.g. gateway-specific text such as [\"rate.?limit\", \"quota\", \"balance insufficient\"]. Entries with invalid regex syntax are dropped."
+      },
+      "notifyFrontend": {
+        "type": "boolean",
+        "default": true,
+        "description": "Whether to send rate-limit retry progress to the frontend. The primary carrier is an assistant text marker ([[LLM_RATELIMIT {json}]]) understood by any chat protocol plugin and extracted with a regex on the frontend; the secondary carrier is the structured llm-ratelimit-guard.ratelimit event stream."
+      },
+      "sdkMaxRetries": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 10,
+        "default": 0,
+        "description": "Built-in transport (SDK) retries per request. Default 0 means the plugin owns the retry cadence; set it back to 2 if you want the SDK to retry transient non-rate-limit errors quickly."
+      }
+    },
+    "default": {
+      "providers": [],
+      "maxRetries": 15,
+      "backoffMode": "exponential",
+      "initialDelayMs": 1000,
+      "backoffFactor": 2,
+      "fixedDelayMs": 10000,
+      "maxDelayMs": 120000,
+      "jitter": 0.2,
+      "totalWaitCapMs": 1800000,
+      "respectRetryAfterHint": true,
+      "extraPatterns": [
+        "Too Many Requests",
+        "API rate limit reached",
+        "429 Resource exhausted",
+        "RateLimitError",
+        "rate_limit_error"
+      ],
+      "notifyFrontend": true,
+      "sdkMaxRetries": 0
+    }
+  },
+  "uiHints": {
+    "providers": {
+      "label": "Guarded providers",
+      "help": "Keys under models.providers in openclaw.json (e.g. maas). When set, only these providers are guarded; leave empty to apply to every configured provider. Restart the gateway after changing this value."
+    },
+    "maxRetries": {
+      "label": "Max retries",
+      "help": "Maximum retries for a single call after it hits a rate limit (429 / rate limit / quota, etc.)."
+    },
+    "backoffMode": {
+      "label": "Retry interval mode",
+      "help": "exponential: increasing wait (general-purpose default); fixed: constant interval (suited to fixed rate-limit windows such as RPM quotas that reset every minute)."
+    },
+    "fixedDelayMs": {
+      "label": "Fixed retry interval (ms)",
+      "help": "Wait time between retries in fixed mode."
+    },
+    "initialDelayMs": {
+      "label": "Initial backoff wait (ms)",
+      "help": "Wait before the first retry; subsequent waits grow by the exponential factor."
+    },
+    "backoffFactor": {
+      "label": "Exponential backoff factor",
+      "help": "Multiplier applied to the wait on each retry (e.g. 2 means 1s -> 2s -> 4s -> 8s...)."
+    },
+    "maxDelayMs": {
+      "label": "Max wait per attempt (ms)",
+      "help": "Upper bound for a single backoff wait."
+    },
+    "totalWaitCapMs": {
+      "label": "Total wait budget (ms)",
+      "help": "Total budget for all retry waits in a single call. Once exceeded, the error is returned to the core failover flow (fallback model switch, or an error when no fallback exists)."
+    },
+    "extraPatterns": {
+      "label": "Rate-limit signature regexes",
+      "help": "Five common signatures are built in (Too Many Requests / API rate limit reached / 429 Resource exhausted / RateLimitError / rate_limit_error), all case-insensitive. Entries added here are merged after the defaults without overriding them, e.g. [\"rate.?limit\", \"quota\", \"balance insufficient\"]."
+    },
+    "sdkMaxRetries": {
+      "label": "SDK transport retries",
+      "help": "Default 0: the plugin owns the retry cadence, exactly one request per attempt. Set to 2 to keep the SDK's fast retry for transient non-rate-limit errors."
+    }
+  },
+  "activation": {
+    "onStartup": true
+  }
+}
