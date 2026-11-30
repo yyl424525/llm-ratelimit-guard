@@ -66,7 +66,10 @@ function resolveSessionKeyForSessionId(
       agent?: {
         session?: {
           resolveStorePath?: (store: string | undefined, opts: { agentId: string }) => string;
-          loadSessionStore?: (path: string) => Record<string, unknown>;
+          listSessionEntries?: (params?: {
+            agentId?: string;
+            storePath?: string;
+          }) => Array<{ sessionKey: string; entry?: { sessionId?: string } }>;
         };
       };
     };
@@ -79,12 +82,14 @@ function resolveSessionKeyForSessionId(
       const storePath = runtime?.agent?.session?.resolveStorePath?.(cfg?.session?.store, {
         agentId: agent.id,
       });
-      const store = storePath ? runtime?.agent?.session?.loadSessionStore?.(storePath) : undefined;
-      if (!store) continue;
-      for (const [key, entry] of Object.entries(store)) {
-        if ((entry as { sessionId?: string })?.sessionId === sessionId) {
-          sessionKeyBySessionId.set(sessionId, key);
-          return key;
+      const entries = storePath
+        ? runtime?.agent?.session?.listSessionEntries?.({ agentId: agent.id, storePath })
+        : undefined;
+      if (!entries) continue;
+      for (const summary of entries) {
+        if (summary?.entry?.sessionId === sessionId) {
+          sessionKeyBySessionId.set(sessionId, summary.sessionKey);
+          return summary.sessionKey;
         }
       }
     }

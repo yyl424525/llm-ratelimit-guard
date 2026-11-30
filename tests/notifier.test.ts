@@ -49,13 +49,13 @@ function createMockApi(opts: { emitThrows?: boolean; newStyleApi?: boolean } = {
       agent: {
         session: {
           resolveStorePath: () => "session-store",
-          loadSessionStore: () => ({
-            "agent:main:session:s1": { sessionId: "agent:main:session:s1" },
-            s2: { sessionId: "s2" },
-            s3: { sessionId: "s3" },
-            s4: { sessionId: "s4" },
-            s5: { sessionId: "s5" },
-          }),
+          listSessionEntries: () => [
+            { sessionKey: "agent:main:session:s1", entry: { sessionId: "agent:main:session:s1" } },
+            { sessionKey: "s2", entry: { sessionId: "s2" } },
+            { sessionKey: "s3", entry: { sessionId: "s3" } },
+            { sessionKey: "s4", entry: { sessionId: "s4" } },
+            { sessionKey: "s5", entry: { sessionId: "s5" } },
+          ],
         },
       },
     },
